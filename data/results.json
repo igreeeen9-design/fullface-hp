@@ -1,6 +1,6 @@
 {
   "leagueTotal": "リーグ通算:0試合 0勝0敗0引分",
-  "historyTotal": "通算(2023〜2026年):34試合 16勝17敗1引分",
+  "historyTotal": "通算(2023〜2026年):35試合 16勝17敗2引分",
   "groups": [
     {
       "id": "season-2027-league",
@@ -1206,7 +1206,7 @@
     {
       "id": "season-2026-interleague",
       "title": "2026年度 Gリーグ福岡(交流戦)",
-      "record": "0勝3敗0引分",
+      "record": "0勝3敗1引分",
       "era": "history",
       "games": [
         {
@@ -1589,6 +1589,16 @@
               }
             ]
           }
+        },
+        {
+          "date": null,
+          "dateLabel": "試合不成立",
+          "opponent": "Marshall",
+          "score": "―",
+          "resultLabel": "引分",
+          "resultClass": "draw",
+          "venue": "―",
+          "gameId": "2026-marshall-no-game"
         }
       ]
     },
