@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const setTestYear = require('./helpers/fixed-date.cjs');
 const root = path.resolve(__dirname, '..');
 // 公開中のdata/は管理画面から随時更新されるため、テストは固定データ(tests/fixtures)を使う。
 // アプリが読み書きするパス(data/...)はそのままに、読み込み元だけfixturesへ差し替える
@@ -29,6 +30,7 @@ function setup() {
     atob: (s) => Buffer.from(s, 'base64').toString('binary'),
     fetch: () => { throw new Error('Unexpected network access'); },
   });
+  setTestYear(context);
   // ブラウザ起動時の空スタメン描画だけを除き、管理画面の実際の関数を実行する。
   vm.runInContext(script.slice(0, script.lastIndexOf('refreshTokenUI();\nrefreshGcTokenUI();')), context);
   const run = (code) => vm.runInContext(code, context);

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const setTestYear = require('./helpers/fixed-date.cjs');
 const installGitHub = require('./helpers/csv-github.cjs');
 const root = path.resolve(__dirname, '..');
 // 公開中のdata/は管理画面から随時更新されるため、テストは固定データ(tests/fixtures)を使う
@@ -10,7 +11,7 @@ const fixtures = path.join(__dirname, 'fixtures');
 const read = (name) => JSON.parse(fs.readFileSync(path.join(fixtures, name), 'utf8'));
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const script = fs.readFileSync(path.join(root, 'admin.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-function setup() {
+function setup({ year = 2026, resultsData = read('results.json'), statsData = read('stats.json') } = {}) {
   const elements = new Map();
   const element = (id) => {
     if (!elements.has(id)) elements.set(id, { value: '', style: {}, listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, querySelectorAll: () => [] });
@@ -19,14 +20,15 @@ function setup() {
   const context = vm.createContext({ document: { getElementById: element, querySelectorAll: () => [] },
     localStorage: { getItem: () => '' }, TextEncoder, TextDecoder,
     btoa: (v) => Buffer.from(v, 'binary').toString('base64'), atob: (v) => Buffer.from(v, 'base64').toString('binary') });
+  setTestYear(context, year);
   vm.runInContext(script.slice(0, script.lastIndexOf('refreshTokenUI();\nrefreshGcTokenUI();')), context);
-  const files = new Map(['results.json', 'stats.json'].map((name) => ['data/' + name, read(name)]));
+  const files = new Map([['data/results.json', clone(resultsData)], ['data/stats.json', clone(statsData)]]);
   files.set('data/schedule.json', { games: [] });
   files.set('data/players.json', read('players.json'));
   const mock = installGitHub(context, files);
   const csvText = fs.readFileSync(path.join(fixtures, 'raw-games/2026-09-13.csv'), 'utf8').replace('9/13,', '9/27,');
   const imp = context.buildGameImportFromCsv(csvText);
-  Object.assign(imp, { csvText, resultsData: read('results.json'), statsData: read('stats.json'),
+  Object.assign(imp, { csvText, resultsData: clone(resultsData), statsData: clone(statsData),
     resultsSha: 'data/results.json:sha', statsSha: 'data/stats.json:sha',
     identitySelected: true, scheduleId: null, scheduleSha: 'data/schedule.json:sha' });
   Object.assign(imp.game, context.newCsvIdentity(imp.resultsData, { games: [] }, imp.game.date, null));
@@ -936,3 +938,48 @@ test('確認用の試合情報は相手・球場・開始時間を明記し、�
   assert.match(c.renderCsvPreviewHtml({...imp,mode:'replace',diffHtml:'差分',targetGameId:'test'}),/開始時間：9:00/);
   assert.match(script,/postgame\.preview \+= renderCsvGameMetadata\(imp\)/);
 });
+
+// 年度切替後の公開データを模した固定データ。実際の試合データには触れない。
+for (const [year, groupKey] of [[2027, 'league'], [2027, 'interleague'], [2028, 'league']]) {
+  test(`${year}年 ${groupKey}: 年なしCSVを今季へ登録・集計し、過年度と再保存を安全に維持`, async () => {
+    const resultsData = read('results.json');
+    const statsData = read('stats.json');
+    const archived = resultsData.groups.map(g => ({ ...g, era: 'history' }));
+    resultsData.groups = [
+      ...['league', 'interleague'].map(key => ({
+        id: `season-${year}-${key}`, title: `${year} ${key}`, era: 'current', record: '0勝0敗0引分', games: [],
+      })),
+      ...archived,
+    ];
+    resultsData.leagueTotal = 'リーグ通算:0試合 0勝0敗0引分';
+    statsData.historyRankings.push({ ...clone(statsData.seasonRanking), id: 'season-2026-league' });
+    statsData.seasonRanking = { title: `${year}年`, note: '', players: [], categories: [] };
+    const { context: c, imp, files, mock } = setup({ year, resultsData, statsData });
+    imp.group = groupKey;
+    assert.equal(imp.game.date, `${year}-09-27`);
+    assert.equal(imp.game.gameId, `${year}-09-27-01`);
+    const pastGame = { ...clone(imp.game), date: '2026-09-27' };
+    assert.throws(() => c.mergeGameIntoResults(clone(resultsData), pastGame, groupKey), /今季の試合日と登録先/);
+    await c.saveCsvImport(imp);
+    const savedResults = files.get('data/results.json');
+    const savedStats = files.get('data/stats.json');
+    assert.deepEqual(savedResults.groups.filter(g => g.era === 'history'), archived);
+    assert.equal(savedResults.historyTotal, resultsData.historyTotal);
+    const currentGroups = savedResults.groups.filter(g => g.era === 'current');
+    assert.equal(currentGroups.find(g => g.id === `season-${year}-${groupKey}`).games[0].gameId, imp.game.gameId);
+    assert.equal(currentGroups.flatMap(g => g.games).length, 1);
+    assert.match(savedResults.leagueTotal, /1試合/);
+    assert.deepEqual(savedStats.historyRankings, statsData.historyRankings);
+    assert.equal(savedStats.seasonRanking.players.length, imp.playerStats.length);
+    for (const p of imp.playerStats) {
+      const saved = savedStats.seasonRanking.players.find(row => row.name === p.name);
+      assert.equal(saved.gp, 1);
+      assert.equal(saved.pa, p.stats.PA);
+      assert.equal(saved.h, p.stats.H);
+    }
+    assert.equal(files.get(`data/raw-games/${year}-09-27-01.csv`), imp.csvText);
+    await c.saveCsvImport(imp);
+    assert.equal(mock.publications, 1);
+    assert.deepEqual(files.get('data/stats.json'), savedStats);
+  });
+}
