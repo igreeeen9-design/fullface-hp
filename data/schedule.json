@@ -1,11 +1,3 @@
 {
-  "games": [
-    {
-      "date": null,
-      "opponent": "Marshall",
-      "location": "交流戦",
-      "time": null,
-      "id": "schedule-4"
-    }
-  ]
+  "games": []
 }
