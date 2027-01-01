@@ -667,9 +667,9 @@
       <p class="admin-note">
         どの大会・シーズンの結果か選んでから、試合を追加・編集してください。
         勝敗と合計成績(◯勝◯敗◯引分)は得点から自動で計算されます。
-        イニングごとの得点(2026年度)は、この画面では編集できません(既存のデータは保存時もそのまま残ります)。
+        イニングごとの得点(2026年度以降)は、この画面では編集できません(既存のデータは保存時もそのまま残ります)。
         記録の訂正はCSV取り込み → 既存試合の差し替えから行ってください。
-        2023〜2025年度の過去データは変更できません。
+        2023〜2026年度の過去データは変更できません。
       </p>
       <div class="field">
         <label for="resultsGroupSelect">大会・シーズン</label>
@@ -1840,7 +1840,7 @@ function computeStatsFromAtBats(atBats) {
 function renderResultsGroupSelect() {
   const select = document.getElementById('resultsGroupSelect');
   const groups = (states.results && states.results.data.groups) || [];
-  select.innerHTML = groups.map((g, i) => `<option value="${i}">${escapeAttr(g.title)}</option>`).join('');
+  select.innerHTML = groups.map((g, i) => `<option value="${i}" ${g.era === "history" ? "disabled" : ""}>${escapeAttr(g.title)}</option>`).join('');
 }
 
 function renderResultsGameList() {
@@ -1903,7 +1903,7 @@ function applyCurrentGroupEditsToState() {
   const idx = Number(select.value);
   const groups = (states.results && states.results.data.groups) || [];
   const group = groups[idx];
-  if (!group) return;
+  if (!group || group.era !== "current") return;
   group.games = collectCurrentGroupGames();
   group.record = computeRecord(group.games);
 }
@@ -1917,7 +1917,7 @@ let lastGroupIndex = 0;
 function applyCurrentGroupEditsToStatePrevious() {
   const groups = (states.results && states.results.data.groups) || [];
   const group = groups[lastGroupIndex];
-  if (group) {
+  if (group && group.era === "current") {
     group.games = collectCurrentGroupGames();
     group.record = computeRecord(group.games);
   }
@@ -2490,9 +2490,10 @@ function recomputeSeasonCategories(seasonRanking) {
 
 // results.jsonの該当グループに試合を追加し、日付降順に並べ替えて記録・通算成績を更新する。
 function mergeGameIntoResults(resultsData, game, groupKey) {
-  const groupId = groupKey === 'interleague' ? 'season-2026-interleague' : 'season-2026-league';
-  const group = (resultsData.groups || []).find((g) => g.id === groupId);
-  if (!group) throw new Error(`グループ「${groupId}」がresults.jsonに見つかりません。手動での追加が必要です。`);
+  const year = String(game.date).slice(0,4);
+  const groupId = 'season-' + year + (groupKey === 'interleague' ? '-interleague' : '-league');
+  const group = (resultsData.groups || []).find(g => g.id === groupId && g.era === 'current');
+  if (!group) throw new Error('今季の試合日と登録先を確認してください。');
   if (!game.gameId) throw new Error('新規登録にはgameIdが必要です。プレビューをやり直してください。');
   const games = (resultsData.groups || []).flatMap(g => g.games);
   if (games.some(g => g.gameId === game.gameId)) throw new Error(`同じgameId(${game.gameId})は既に登録されています。修正版は「既存試合の差し替え」を選んでください。`);

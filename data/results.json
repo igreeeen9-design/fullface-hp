@@ -1,12 +1,26 @@
 {
-  "leagueTotal": "リーグ通算:13試合 3勝10敗0引分",
-  "historyTotal": "通算(2023〜2025年):21試合 13勝7敗1引分",
+  "leagueTotal": "リーグ通算:0試合 0勝0敗0引分",
+  "historyTotal": "通算(2023〜2026年):34試合 16勝17敗1引分",
   "groups": [
+    {
+      "id": "season-2027-league",
+      "title": "2027年度 Gリーグ福岡(リーグ戦)",
+      "record": "0勝0敗0引分",
+      "era": "current",
+      "games": []
+    },
+    {
+      "id": "season-2027-interleague",
+      "title": "2027年度 Gリーグ福岡(交流戦)",
+      "record": "0勝0敗0引分",
+      "era": "current",
+      "games": []
+    },
     {
       "id": "season-2026-league",
       "title": "2026年度 Gリーグ福岡(リーグ戦)",
       "record": "3勝7敗0引分",
-      "era": "current",
+      "era": "history",
       "games": [
         {
           "date": "2026-10-18",
@@ -1193,7 +1207,7 @@
       "id": "season-2026-interleague",
       "title": "2026年度 Gリーグ福岡(交流戦)",
       "record": "0勝3敗0引分",
-      "era": "current",
+      "era": "history",
       "games": [
         {
           "date": "2026-10-04",

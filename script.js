@@ -537,6 +537,10 @@ function renderResults(container, resultsData) {
     container.innerHTML = '<p class="placeholder-note">試合結果は準備中です。</p>';
     return;
   }
+  if (!groups.some(g => g.games.length)) {
+    container.innerHTML = '<p class="placeholder-note">2027年の試合結果は開幕後に掲載します。</p>';
+    return;
+  }
   const parts = groups.map(renderResultsGroup);
   const totalHtml = resultsData.leagueTotal
     ? `<p class="league-total">${escapeHtml(resultsData.leagueTotal)}</p>` : '';
@@ -674,7 +678,7 @@ function renderSeasonTotalsTable(rows, hasReliablePA) {
       </div>`;
 }
 
-/* 2026年シーズンの個人打撃成績(打席数を含む)。stats.json の seasonRanking.players に
+/* 2027年シーズンの個人打撃成績(打席数を含む)。stats.json の seasonRanking.players に
    あらかじめ計算済みの値として保持されており、ここでは計算をせずそのまま表示するだけ
    (試合ごとのボックススコア入力が揃うまでの間、既に検証済みの数値を表示するための仕組み)。 */
 function renderPlayerStatsTable(players) {
@@ -725,7 +729,7 @@ function renderHistory(container, resultsData, statsData, statsFailed) {
     let html = renderResultsGroup(g);
 
     const { rows: seasonRows, hasReliablePA } = aggregateBoxscoreSeason(g);
-    if (seasonRows.length) {
+    if (seasonRows.length && !g.id.startsWith("season-2026-")) {
       html += `
       <h3 class="table-title">${escapeHtml(g.title)} シーズン合計成績</h3>
       <p class="placeholder-note">※ 各試合のボックススコアの合計です。打席数(PA)は犠打・犠飛が記録に含まれないため表示していません。打数(AB)が0の選手は打率などを「-」と表示しています。出場試合数は、打席がなくても守備・代走などの出場記録があれば1試合としてカウント。ベンチ入りのみの場合はカウントしない。</p>
@@ -734,6 +738,7 @@ function renderHistory(container, resultsData, statsData, statsFailed) {
 
     const ranking = rankingsById[g.id];
     if (ranking) {
+      if (ranking.players?.length) html += '<h3 class="table-title">2026年 個人打撃成績（全13試合）</h3>' + renderPlayerStatsTable(ranking.players);
       html += `
       <h3 class="table-title">${escapeHtml(ranking.title)}</h3>
       <p class="placeholder-note">${escapeHtml(ranking.note)}</p>
@@ -750,7 +755,7 @@ function renderHistory(container, resultsData, statsData, statsFailed) {
 
 function renderRoster(container, playersData, statsData) {
   const roster = (playersData && Array.isArray(playersData.roster)) ? playersData.roster : [];
-  // 2026年シーズンの出場試合数(GP)を選手名で引けるようにしておく。
+  // 2027年シーズンの出場試合数(GP)を選手名で引けるようにしておく。
   // stats.jsonに登録が無い(=今季まだ記録が無い)選手は0試合として扱う。
   const gpByName = {};
   ((statsData && statsData.seasonRanking && Array.isArray(statsData.seasonRanking.players))
@@ -792,12 +797,12 @@ function renderPlayers(container, statsData, statsFailed, resultsData) {
       : null;
     const gameCountNote = gameCount === null ? '' : `、全${gameCount}試合`;
     playerStatsHtml = `
-      <h3 class="table-title">2026年 個人打撃成績</h3>
-      <p class="placeholder-note">※ 2026年シーズン${gameCountNote}の記録より。GPは実参加者を確定した試合では、打席の有無にかかわらず球場でチーム活動に参加した人を1試合として集計します。未確定の過去試合は従来の出場記録に基づきます。</p>
+      <h3 class="table-title">2027年 個人打撃成績</h3>
+      <p class="placeholder-note">※ 2027年シーズン${gameCountNote}の記録より。GPは実参加者を確定した試合では、打席の有無にかかわらず球場でチーム活動に参加した人を1試合として集計します。未確定の過去試合は従来の出場記録に基づきます。</p>
       ${renderPlayerStatsTable(ranking.players)}`;
   }
 
-  container.innerHTML = playerStatsHtml + rankingHtml;
+  container.innerHTML = (playerStatsHtml + rankingHtml) || '<p class="placeholder-note">2027年の個人成績は初戦の集計後に掲載します。</p>';
 }
 
 async function loadSiteData() {
